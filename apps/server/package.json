@@ -1,0 +1,21 @@
+{
+  "name": "@browser-tdm/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node ../../node_modules/esbuild/bin/esbuild src/index.ts --bundle --platform=node --format=esm --external:ws --outfile=dist/index.mjs",
+    "dev": "npm run build && node dist/index.mjs",
+    "start": "node dist/index.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@browser-tdm/shared": "*",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.14",
+    "typescript": "^5.7.3"
+  }
+}

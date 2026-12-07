@@ -9,7 +9,9 @@
   ],
   "scripts": {
     "dev:client": "npm run dev --workspace=@browser-tdm/client",
+    "dev:server": "npm run dev --workspace=@browser-tdm/server",
     "build:client": "npm run build --workspace=@browser-tdm/client",
+    "build:server": "npm run build --workspace=@browser-tdm/server",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }
 }

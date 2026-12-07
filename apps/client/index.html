@@ -3,23 +3,72 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>WARVEX — Tactical 3D TDM (Phase 1)</title>
+    <title>WARVEX — Realistic 8v8 Tactical TDM</title>
   </head>
   <body>
     <div id="app">
       <canvas id="game-canvas"></canvas>
       <div id="hud">
+        <div id="damage-flash"></div>
         <div id="hud-top-left">
-          <div class="hud-badge">ZONEFALL — HIGH-END 3D ISLAND</div>
+          <div class="hud-badge">WARVEX — 8v8 BRIDGE TDM</div>
           <div id="stats">FPS: -- | Pos: 0, 0, 0</div>
         </div>
+        <div id="tdm-scorebar"></div>
         <button id="btn-settings" type="button">⚙ Graphics (O)</button>
-        <div id="settings-modal"></div>
+        <div id="kill-feed"></div>
         <div id="sniper-scope"></div>
         <div id="crosshair">+</div>
+        <div id="hitmarker"></div>
+        <div id="elim-banner"></div>
+        <div id="hp-hud"></div>
         <div id="weapon-hud"></div>
         <div id="controls-hint">
-          Click to lock • WASD: Move • LMB: Fire • RMB: Scope • 1/2: UMP9/AWM • R: Reload • G: Frag • T: Smoke
+          WASD: Move • Shift: Sprint • C/Z: Crouch/Prone • Space: Jump • LMB: Fire • RMB: Scope • 1/2: UMP9/AWM • R: Reload • G/T: Grenades • Tab: Scoreboard
+        </div>
+        <div id="respawn-overlay"></div>
+        <div id="match-end-overlay"></div>
+        <div id="scoreboard-modal"></div>
+        <div id="settings-modal"></div>
+
+        <div id="lobby-modal">
+          <div class="lobby-card">
+            <div class="lobby-title">WARVEX // BRIDGE TDM</div>
+            <p class="lobby-sub">16-Player (8v8) Tactical Battle across the River &amp; Steel Truss Bridge</p>
+
+            <div class="lobby-grid">
+              <label>Callsign
+                <input id="lobby-name" type="text" maxlength="16" value="Soldier" />
+              </label>
+
+              <label>Team
+                <select id="lobby-team">
+                  <option value="auto">Auto Balance</option>
+                  <option value="alpha">Alpha (South Bank)</option>
+                  <option value="bravo">Bravo (North Bank)</option>
+                </select>
+              </label>
+
+              <label class="span-2">Game Mode
+                <select id="lobby-mode">
+                  <option value="offline">Solo 8v8 vs AI Bots (Instant Play — No Server Needed)</option>
+                  <option value="online">Online Multiplayer (WebSocket 16-Player Server)</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="online-fields" class="lobby-grid">
+              <label>Server URL
+                <input id="lobby-ws" type="text" placeholder="ws://localhost:3001" />
+              </label>
+              <label>Room ID
+                <input id="lobby-room" type="text" maxlength="24" value="arena-1" />
+              </label>
+            </div>
+
+            <div id="lobby-status">Ready to deploy</div>
+            <button id="btn-deploy" type="button">DEPLOY TO BRIDGE</button>
+          </div>
         </div>
       </div>
     </div>

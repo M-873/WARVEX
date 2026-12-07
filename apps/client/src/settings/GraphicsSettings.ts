@@ -5,15 +5,15 @@ export interface GraphicsConfig {
   textureQuality: 'low' | 'medium' | 'high' | 'ultra';
   shadowQuality: 'off' | 'low' | 'medium' | 'high';
   antiAliasing: boolean;
-  viewDistance: number; // camera far plane in meters
-  vegetationDensity: number; // 0.25 .. 1.0
+  viewDistance: number; // camera far plane / fog reach in meters
+  vegetationDensity: number; // 0.2 .. 1.0
   effectsQuality: 'low' | 'high';
   ambientOcclusion: boolean;
   renderScale: number; // 0.5 .. 1.0
   fpsLimit: number; // 0 = unlimited, 30, 40, 60
 }
 
-const STORAGE_KEY = 'zonefall_graphics_v1';
+const STORAGE_KEY = 'zonefall_graphics_v2';
 
 export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsConfig> = {
   LOW: {
@@ -21,24 +21,24 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsConfig> = {
     textureQuality: 'low',
     shadowQuality: 'off',
     antiAliasing: false,
-    viewDistance: 240,
-    vegetationDensity: 0.3,
+    viewDistance: 220,
+    vegetationDensity: 0.2,
     effectsQuality: 'low',
     ambientOcclusion: false,
-    renderScale: 0.65,
-    fpsLimit: 30
+    renderScale: 0.6,
+    fpsLimit: 60
   },
   MEDIUM: {
     preset: 'MEDIUM',
     textureQuality: 'medium',
     shadowQuality: 'low',
     antiAliasing: false,
-    viewDistance: 360,
-    vegetationDensity: 0.6,
+    viewDistance: 340,
+    vegetationDensity: 0.5,
     effectsQuality: 'low',
     ambientOcclusion: false,
-    renderScale: 0.85,
-    fpsLimit: 40
+    renderScale: 0.8,
+    fpsLimit: 60
   },
   HIGH: {
     preset: 'HIGH',
@@ -67,7 +67,7 @@ export const GRAPHICS_PRESETS: Record<GraphicsPreset, GraphicsConfig> = {
 };
 
 /**
- * Detects hardware capabilities (GPU, memory, cores, screen) to pick an optimal initial preset.
+ * Detects hardware capabilities (GPU, memory, cores, mobile) to choose an optimal preset.
  */
 export function detectRecommendedPreset(): GraphicsPreset {
   const nav = navigator as Navigator & { deviceMemory?: number };
@@ -82,20 +82,20 @@ export function detectRecommendedPreset(): GraphicsPreset {
     if (gl) {
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)).toLowerCase() : '';
-      if (/rtx|radeon rx|apple m[1-4]|adreno 7|mali-g7/.test(renderer)) {
+      if (/rtx|radeon rx|apple m[1-4]|adreno 7|mali-g78|mali-g71/.test(renderer)) {
         gpuScore = 3;
-      } else if (/intel|uhd|adreno 5|mali-g5|swiftshader/.test(renderer)) {
+      } else if (/intel|uhd|iris|hd graphics|vega|adreno [456]|mali-g[56]|swiftshader|llvmpipe/.test(renderer)) {
         gpuScore = 1;
       }
     }
   } catch {
-    gpuScore = 2;
+    gpuScore = 1;
   }
 
-  if (isMobile && (memory <= 3 || gpuScore === 1)) return 'LOW';
-  if (gpuScore === 1 || memory <= 2 || cores <= 2) return 'LOW';
-  if (gpuScore === 3 && memory >= 8 && cores >= 6 && !isMobile) return 'ULTRA';
-  if (gpuScore >= 2 && memory >= 4 && !isMobile) return 'HIGH';
+  if (isMobile) return gpuScore >= 3 && memory >= 6 ? 'MEDIUM' : 'LOW';
+  if (gpuScore === 1 || memory <= 4 || cores <= 4) return 'LOW';
+  if (gpuScore === 3 && memory >= 8 && cores >= 6) return 'ULTRA';
+  if (gpuScore >= 2 && memory >= 6) return 'HIGH';
   return 'MEDIUM';
 }
 
@@ -105,7 +105,7 @@ export function loadGraphicsConfig(): GraphicsConfig {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<GraphicsConfig>;
       if (parsed && typeof parsed.viewDistance === 'number') {
-        return { ...GRAPHICS_PRESETS.HIGH, ...parsed };
+        return { ...GRAPHICS_PRESETS.MEDIUM, ...parsed };
       }
     }
   } catch {

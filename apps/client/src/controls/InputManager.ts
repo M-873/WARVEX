@@ -74,6 +74,9 @@ export class InputManager {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+      return;
+    }
     this.keys.add(e.code);
     if (e.code === 'KeyC' && !e.repeat) {
       this.crouchToggled = !this.crouchToggled;

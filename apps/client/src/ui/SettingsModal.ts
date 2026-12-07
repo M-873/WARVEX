@@ -24,6 +24,7 @@ export class SettingsModal {
     });
 
     window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.code === 'KeyO' && !e.repeat) {
         this.toggle();
       }
@@ -89,8 +90,8 @@ export class SettingsModal {
 
           <label>View Distance
             <select id="sel-view">
-              <option value="240" ${this.config.viewDistance === 240 ? 'selected' : ''}>Near (240m)</option>
-              <option value="360" ${this.config.viewDistance === 360 ? 'selected' : ''}>Medium (360m)</option>
+              <option value="220" ${this.config.viewDistance <= 240 ? 'selected' : ''}>Near (220m)</option>
+              <option value="340" ${this.config.viewDistance > 240 && this.config.viewDistance <= 380 ? 'selected' : ''}>Medium (340m)</option>
               <option value="520" ${this.config.viewDistance === 520 ? 'selected' : ''}>Far (520m)</option>
               <option value="700" ${this.config.viewDistance === 700 ? 'selected' : ''}>Ultra (700m)</option>
             </select>
@@ -98,8 +99,8 @@ export class SettingsModal {
 
           <label>Vegetation Density
             <select id="sel-veg">
-              <option value="0.3" ${this.config.vegetationDensity === 0.3 ? 'selected' : ''}>Low (30%)</option>
-              <option value="0.6" ${this.config.vegetationDensity === 0.6 ? 'selected' : ''}>Medium (60%)</option>
+              <option value="0.2" ${this.config.vegetationDensity <= 0.3 ? 'selected' : ''}>Low (20%)</option>
+              <option value="0.5" ${this.config.vegetationDensity > 0.3 && this.config.vegetationDensity <= 0.6 ? 'selected' : ''}>Medium (50%)</option>
               <option value="0.85" ${this.config.vegetationDensity === 0.85 ? 'selected' : ''}>High (85%)</option>
               <option value="1" ${this.config.vegetationDensity === 1 ? 'selected' : ''}>Ultra (100%)</option>
             </select>
@@ -107,8 +108,8 @@ export class SettingsModal {
 
           <label>Render Scale
             <select id="sel-scale">
-              <option value="0.65" ${this.config.renderScale === 0.65 ? 'selected' : ''}>65%</option>
-              <option value="0.85" ${this.config.renderScale === 0.85 ? 'selected' : ''}>85%</option>
+              <option value="0.6" ${this.config.renderScale <= 0.65 ? 'selected' : ''}>60% (Fast)</option>
+              <option value="0.8" ${this.config.renderScale > 0.65 && this.config.renderScale <= 0.85 ? 'selected' : ''}>80%</option>
               <option value="1" ${this.config.renderScale === 1 ? 'selected' : ''}>100%</option>
             </select>
           </label>
@@ -119,6 +120,13 @@ export class SettingsModal {
               <option value="40" ${this.config.fpsLimit === 40 ? 'selected' : ''}>40 FPS</option>
               <option value="60" ${this.config.fpsLimit === 60 ? 'selected' : ''}>60 FPS</option>
               <option value="0" ${this.config.fpsLimit === 0 ? 'selected' : ''}>Unlimited</option>
+            </select>
+          </label>
+
+          <label>Water Reflection & Bloom
+            <select id="sel-effects">
+              <option value="low" ${this.config.effectsQuality === 'low' ? 'selected' : ''}>Low (Fast)</option>
+              <option value="high" ${this.config.effectsQuality === 'high' ? 'selected' : ''}>High (Realistic)</option>
             </select>
           </label>
         </div>
@@ -152,6 +160,9 @@ export class SettingsModal {
     });
     this.modalEl.querySelector<HTMLSelectElement>('#sel-fps')?.addEventListener('change', (e) => {
       this.updateField('fpsLimit', Number((e.target as HTMLSelectElement).value));
+    });
+    this.modalEl.querySelector<HTMLSelectElement>('#sel-effects')?.addEventListener('change', (e) => {
+      this.updateField('effectsQuality', (e.target as HTMLSelectElement).value as GraphicsConfig['effectsQuality']);
     });
   }
 }
