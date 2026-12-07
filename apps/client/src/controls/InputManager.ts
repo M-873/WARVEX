@@ -5,6 +5,7 @@ export interface InputState {
   right: number;
   sprint: boolean;
   crouch: boolean;
+  prone: boolean;
   jump: boolean;
   lookDeltaX: number;
   lookDeltaY: number;
@@ -24,6 +25,7 @@ export class InputManager {
   private lookDeltaX = 0;
   private lookDeltaY = 0;
   private crouchToggled = false;
+  private proneToggled = false;
   private jumpQueued = false;
   private isPointerLocked = false;
   private isFiring = false;
@@ -73,8 +75,18 @@ export class InputManager {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     this.keys.add(e.code);
-    if (e.code === 'KeyC' && !e.repeat) this.crouchToggled = !this.crouchToggled;
-    if (e.code === 'Space' && !e.repeat) this.jumpQueued = true;
+    if (e.code === 'KeyC' && !e.repeat) {
+      this.crouchToggled = !this.crouchToggled;
+      if (this.crouchToggled) this.proneToggled = false;
+    }
+    if (e.code === 'KeyZ' && !e.repeat) {
+      this.proneToggled = !this.proneToggled;
+      if (this.proneToggled) this.crouchToggled = false;
+    }
+    if (e.code === 'Space' && !e.repeat) {
+      this.proneToggled = false;
+      this.jumpQueued = true;
+    }
     if (e.code === 'KeyR' && !e.repeat) this.reloadQueued = true;
     if (e.code === 'Digit1' && !e.repeat) this.switchWeaponQueued = 'ump9';
     if (e.code === 'Digit2' && !e.repeat) this.switchWeaponQueued = 'awm';
@@ -102,6 +114,7 @@ export class InputManager {
       right,
       sprint,
       crouch: this.crouchToggled,
+      prone: this.proneToggled,
       jump: this.jumpQueued,
       lookDeltaX: this.lookDeltaX,
       lookDeltaY: this.lookDeltaY,

@@ -6,6 +6,8 @@ import {
   PLAYER_CROUCH_SPEED,
   PLAYER_HEIGHT,
   PLAYER_JUMP_VELOCITY,
+  PLAYER_PRONE_HEIGHT,
+  PLAYER_PRONE_SPEED,
   PLAYER_RADIUS,
   PLAYER_SPRINT_SPEED,
   PLAYER_WALK_SPEED
@@ -29,6 +31,7 @@ export class CharacterController {
   public readonly velocity = new THREE.Vector3();
   public isGrounded = false;
   public isCrouching = false;
+  public isProne = false;
 
   private readonly pelvis = new THREE.Group();
   private readonly torsoGroup = new THREE.Group();
@@ -118,6 +121,32 @@ export class CharacterController {
     head.position.y = 0.68;
     head.castShadow = true;
 
+    // Facial details: eyes, pupils, eyebrows, nose, mouth, ears
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+    const darkHairMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9 });
+    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x9f5a4c, roughness: 0.7 });
+
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), eyeWhiteMat);
+      eye.position.set(side * 0.044, 0.695, 0.116);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), pupilMat);
+      pupil.position.set(side * 0.044, 0.695, 0.13);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.009, 0.012), darkHairMat);
+      brow.position.set(side * 0.044, 0.722, 0.12);
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), skinMat);
+      ear.scale.set(0.45, 0.95, 0.7);
+      ear.position.set(side * 0.124, 0.68, 0.0);
+      this.torsoGroup.add(eye, pupil, brow, ear);
+    }
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.045, 6), skinMat);
+    nose.rotation.x = Math.PI * 0.35;
+    nose.position.set(0, 0.675, 0.132);
+
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.012), mouthMat);
+    mouth.position.set(0, 0.635, 0.122);
+
     const helmet = new THREE.Mesh(
       new THREE.SphereGeometry(0.155, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
       helmetMat
@@ -128,7 +157,7 @@ export class CharacterController {
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.055, 0.1), gunMat);
     visor.position.set(0, 0.7, 0.1);
 
-    this.torsoGroup.add(chest, vest, backpack, neck, head, helmet, visor);
+    this.torsoGroup.add(chest, vest, backpack, neck, head, nose, mouth, helmet, visor);
 
     // Rounded human arms
     const buildArm = (pivot: THREE.Group, xOffset: number, withRifle: boolean) => {
@@ -185,9 +214,13 @@ export class CharacterController {
 
   public update(dt: number, input: InputState, cameraYaw: number, terrain: Terrain): void {
     this.isCrouching = input.crouch;
+    this.isProne = input.prone;
 
-    const targetScaleY = this.isCrouching ? PLAYER_CROUCH_HEIGHT / PLAYER_HEIGHT : 1;
-    this.mesh.scale.y = THREE.MathUtils.lerp(this.mesh.scale.y, targetScaleY, Math.min(1, dt * 14));
+    // Smoothly transition between standing, crouching, and prone (lying down)
+    const targetPelvisRotX = this.isProne ? Math.PI * 0.47 : 0;
+    const targetPelvisY = this.isProne ? 0.22 : this.isCrouching ? 0.58 : 0.88;
+    this.pelvis.rotation.x = THREE.MathUtils.lerp(this.pelvis.rotation.x, targetPelvisRotX, Math.min(1, dt * 10));
+    this.pelvis.position.y = THREE.MathUtils.lerp(this.pelvis.position.y, targetPelvisY, Math.min(1, dt * 12));
 
     this.forwardVec.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     this.rightVec.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
@@ -205,17 +238,19 @@ export class CharacterController {
       this.mesh.rotation.y = this.currentYaw;
     }
 
-    const isSprinting = isMoving && input.sprint && input.forward > 0 && !this.isCrouching;
-    const speed = this.isCrouching
-      ? PLAYER_CROUCH_SPEED
-      : isSprinting
-        ? PLAYER_SPRINT_SPEED
-        : PLAYER_WALK_SPEED;
+    const isSprinting = isMoving && input.sprint && input.forward > 0 && !this.isCrouching && !this.isProne;
+    const speed = this.isProne
+      ? PLAYER_PRONE_SPEED
+      : this.isCrouching
+        ? PLAYER_CROUCH_SPEED
+        : isSprinting
+          ? PLAYER_SPRINT_SPEED
+          : PLAYER_WALK_SPEED;
 
     this.velocity.x = this.moveDir.x * speed;
     this.velocity.z = this.moveDir.z * speed;
 
-    if (input.jump && this.isGrounded && !this.isCrouching) {
+    if (input.jump && this.isGrounded && !this.isCrouching && !this.isProne) {
       this.velocity.y = PLAYER_JUMP_VELOCITY;
       this.isGrounded = false;
     }
@@ -224,34 +259,34 @@ export class CharacterController {
     this.idlePhase += dt * 2.2;
     if (!this.isGrounded) {
       // Jump/airborne pose
-      this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0.35, dt * 10);
-      this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, -0.25, dt * 10);
+      this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0.45, dt * 10);
+      this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, -0.35, dt * 10);
+      this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, -0.5, dt * 10);
       this.torsoGroup.rotation.x = THREE.MathUtils.lerp(this.torsoGroup.rotation.x, 0.08, dt * 10);
     } else if (isMoving) {
       this.walkPhase += dt * speed * 1.85;
-      const swing = Math.sin(this.walkPhase) * (isSprinting ? 0.68 : 0.48);
-      this.leftLegPivot.rotation.x = swing;
-      this.rightLegPivot.rotation.x = -swing;
+      const swing = Math.sin(this.walkPhase) * (isSprinting ? 0.68 : this.isProne ? 0.25 : 0.48);
+      const crouchOffset = this.isCrouching ? -0.45 : 0;
+      this.leftLegPivot.rotation.x = crouchOffset + swing;
+      this.rightLegPivot.rotation.x = crouchOffset - swing;
       this.leftArmPivot.rotation.x = -swing * 0.65;
       this.rightArmPivot.rotation.x = -0.35 + swing * 0.2;
       this.torsoGroup.rotation.x = THREE.MathUtils.lerp(
         this.torsoGroup.rotation.x,
-        isSprinting ? 0.16 : 0.06,
+        this.isProne ? -0.25 : isSprinting ? 0.16 : this.isCrouching ? 0.22 : 0.06,
         dt * 10
       );
-      this.pelvis.position.y = 0.88 + Math.abs(Math.cos(this.walkPhase)) * 0.035;
     } else {
-      // Idle breathing
-      this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, 0, dt * 10);
-      this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, 0, dt * 10);
+      const crouchOffset = this.isCrouching ? -0.45 : 0;
+      this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, crouchOffset, dt * 10);
+      this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, crouchOffset, dt * 10);
       this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, 0, dt * 10);
       this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, -0.32, dt * 10);
       this.torsoGroup.rotation.x = THREE.MathUtils.lerp(
         this.torsoGroup.rotation.x,
-        Math.sin(this.idlePhase) * 0.02,
+        this.isProne ? -0.25 : this.isCrouching ? 0.2 : Math.sin(this.idlePhase) * 0.02,
         dt * 8
       );
-      this.pelvis.position.y = 0.88 + Math.sin(this.idlePhase) * 0.01;
     }
 
     this.velocity.y -= GRAVITY * dt;
@@ -279,7 +314,11 @@ export class CharacterController {
   }
 
   private resolveStaticBoxCollisions(terrain: Terrain): void {
-    const height = this.isCrouching ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
+    const height = this.isProne
+      ? PLAYER_PRONE_HEIGHT
+      : this.isCrouching
+        ? PLAYER_CROUCH_HEIGHT
+        : PLAYER_HEIGHT;
 
     for (const box of terrain.colliders) {
       if (this.position.y + height <= box.minY || this.position.y >= box.maxY) {
