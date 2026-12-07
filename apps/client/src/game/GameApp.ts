@@ -3,6 +3,7 @@ import { InputManager } from '../controls/InputManager';
 import { GraphicsConfig, loadGraphicsConfig } from '../settings/GraphicsSettings';
 import { SettingsModal } from '../ui/SettingsModal';
 import { WeaponSystem } from '../weapons/WeaponSystem';
+import { AssetLoader } from './AssetLoader';
 import { CharacterController } from './CharacterController';
 import { MapBuilder, MapBuildResult } from './MapBuilder';
 import { Terrain } from './Terrain';
@@ -20,6 +21,7 @@ export class GameApp {
   private readonly weapons: WeaponSystem;
   private readonly sunLight: THREE.DirectionalLight;
   private readonly cloudGroup = new THREE.Group();
+  private readonly assets = new AssetLoader();
   private readonly statsEl: HTMLElement | null;
 
   private graphicsConfig: GraphicsConfig;
@@ -50,12 +52,18 @@ export class GameApp {
     this.addSkyDome();
     this.addClouds();
 
-    // Generate HDR-like environment reflection map from the sky
+    // Generate HDR-like environment reflection map from the sky (with optional local CC0 HDRI override)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envScene = new THREE.Scene();
     envScene.background = new THREE.Color(0x9ec5dc);
     this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
     pmrem.dispose();
+
+    void this.assets
+      .loadHDRIEnvironment('/assets/hdri/sky.hdr', this.renderer)
+      .then((envTex) => {
+        if (envTex) this.scene.environment = envTex;
+      });
 
     this.camera = new THREE.PerspectiveCamera(
       65,
