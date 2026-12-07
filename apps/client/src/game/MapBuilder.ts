@@ -119,27 +119,41 @@ export class MapBuilder {
         }
       }, 2, 3);
 
-      const trunkGeo = new THREE.CylinderGeometry(0.18, 0.32, 3.8, 10);
-      trunkGeo.translate(0, 1.9, 0);
+      const trunkGeo = new THREE.CylinderGeometry(0.16, 0.34, 4.2, 10);
+      trunkGeo.translate(0, 2.1, 0);
       const trunkMat = new THREE.MeshStandardMaterial({
         map: barkTex,
         bumpMap: barkTex,
-        bumpScale: 0.08,
+        bumpScale: 0.1,
         roughness: 0.95
       });
 
-      const tier1Geo = new THREE.ConeGeometry(2.1, 2.5, 9);
-      tier1Geo.translate(0, 3.6, 0);
-      const tier2Geo = new THREE.ConeGeometry(1.65, 2.3, 9);
-      tier2Geo.translate(0, 5.1, 0);
-      const tier3Geo = new THREE.ConeGeometry(1.1, 2.0, 9);
-      tier3Geo.translate(0, 6.4, 0);
+      // Organic multi-cluster leafy canopy (replaces flat cones)
+      const makeLeafCluster = (radius: number, ox: number, oy: number, oz: number) => {
+        const g = new THREE.IcosahedronGeometry(radius, 1);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const vz = pos.getZ(i);
+          const n = 0.82 + 0.32 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 2.9);
+          pos.setXYZ(i, vx * n, vy * n * 0.78, vz * n);
+        }
+        g.computeVertexNormals();
+        g.translate(ox, oy, oz);
+        return g;
+      };
 
-      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1e4d2b, roughness: 0.86 });
+      const tier1Geo = makeLeafCluster(1.85, 0, 4.4, 0);
+      const tier2Geo = makeLeafCluster(1.5, 0.55, 5.4, 0.35);
+      const tier3Geo = makeLeafCluster(1.35, -0.45, 5.8, -0.35);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x224f28, roughness: 0.88 });
+      const foliageLightMat = new THREE.MeshStandardMaterial({ color: 0x2d6432, roughness: 0.85 });
 
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, pinePositions.length);
       const t1 = new THREE.InstancedMesh(tier1Geo, foliageMat, pinePositions.length);
-      const t2 = new THREE.InstancedMesh(tier2Geo, foliageMat, pinePositions.length);
+      const t2 = new THREE.InstancedMesh(tier2Geo, foliageLightMat, pinePositions.length);
       const t3 = new THREE.InstancedMesh(tier3Geo, foliageMat, pinePositions.length);
 
       trunks.castShadow = true;
@@ -179,9 +193,24 @@ export class MapBuilder {
       palmTrunkGeo.translate(0, 2.5, 0);
       const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x73543a, roughness: 0.92 });
 
-      const frondGeo = new THREE.BoxGeometry(0.45, 0.06, 2.4);
-      frondGeo.translate(0, 0, 1.2);
-      const frondMat = new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.78 });
+      // Curved, tapered palm frond
+      const frondGeo = new THREE.PlaneGeometry(0.7, 2.6, 2, 6);
+      frondGeo.rotateX(-Math.PI / 2);
+      frondGeo.translate(0, 0, 1.3);
+      const fPos = frondGeo.attributes.position;
+      for (let i = 0; i < fPos.count; i++) {
+        const z = fPos.getZ(i);
+        const x = fPos.getX(i);
+        const t = z / 2.6;
+        fPos.setX(i, x * (1 - t * 0.72));
+        fPos.setY(i, -t * t * 0.85); // Natural downward arch
+      }
+      frondGeo.computeVertexNormals();
+      const frondMat = new THREE.MeshStandardMaterial({
+        color: 0x2f7a32,
+        roughness: 0.78,
+        side: THREE.DoubleSide
+      });
 
       const trunks = new THREE.InstancedMesh(palmTrunkGeo, palmTrunkMat, palmPositions.length);
       const fronds = new THREE.InstancedMesh(frondGeo, frondMat, palmPositions.length * 6);
