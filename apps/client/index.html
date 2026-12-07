@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>WARVEX — Tactical 3D TDM (Phase 1)</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+      <div id="hud">
+        <div id="hud-top-left">
+          <div class="hud-badge">ZONEFALL — HIGH-END 3D ISLAND</div>
+          <div id="stats">FPS: -- | Pos: 0, 0, 0</div>
+        </div>
+        <button id="btn-settings" type="button">⚙ Graphics (O)</button>
+        <div id="settings-modal"></div>
+        <div id="sniper-scope"></div>
+        <div id="crosshair">+</div>
+        <div id="weapon-hud"></div>
+        <div id="controls-hint">
+          Click to lock • WASD: Move • LMB: Fire • RMB: Scope • 1/2: UMP9/AWM • R: Reload • G: Frag • T: Smoke
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
