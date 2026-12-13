@@ -6,6 +6,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { InputManager } from '../controls/InputManager';
+import { TouchControls } from '../controls/TouchControls';
+import { loadTouchConfig } from '../controls/TouchSettings';
 import { SoundEffects } from '../audio/SoundEffects';
 import { MatchSession } from '../net/MatchSession';
 import { GraphicsConfig, loadGraphicsConfig } from '../settings/GraphicsSettings';
@@ -77,10 +79,12 @@ export class GameApp {
   private readonly character: CharacterController;
   private readonly tpCamera: ThirdPersonCamera;
   private readonly input: InputManager;
+  private readonly touchControls: TouchControls;
   private readonly sfx = new SoundEffects();
   private readonly weapons: WeaponSystem;
   private readonly session: MatchSession;
   private readonly matchHud: MatchHUD;
+  private readonly settingsModal: SettingsModal;
   private readonly remoteSoldiers = new Map<string, RemoteSoldier>();
   private readonly tmpMuzzleVec = new THREE.Vector3();
   private readonly tmpDirVec = new THREE.Vector3();
@@ -183,10 +187,16 @@ export class GameApp {
 
     this.dustParticles = this.addAtmosphericDust();
     this.character = new CharacterController(this.terrain);
+    this.character.mesh.visible = false; // Hide local body in FPP mode
     this.scene.add(this.character.mesh);
 
     this.tpCamera = new ThirdPersonCamera();
     this.input = new InputManager(canvas);
+    this.touchControls = new TouchControls(canvas, loadTouchConfig(), {
+      onConfigChange: (nextTouch) => this.settingsModal?.setTouchConfig(nextTouch),
+      onToggleScoreboard: () => this.matchHud.toggleScoreboard()
+    });
+    this.input.attachTouchControls(this.touchControls);
     this.weapons = new WeaponSystem(this.scene, this.camera, this.sfx);
     this.statsEl = document.getElementById('stats');
 
@@ -199,7 +209,10 @@ export class GameApp {
         this.weapons.resetLoadout();
         this.clearRemoteSoldiers();
         this.matchHud.onWelcome(playerId, team, scoreLimit);
-        canvas.requestPointerLock?.();
+        this.touchControls.setPlaying(true);
+        if (!this.touchControls.isActive()) {
+          canvas.requestPointerLock?.();
+        }
       },
       onSnapshot: (snap) => {
         this.syncRemoteSoldiers(snap.players);
@@ -248,6 +261,9 @@ export class GameApp {
 
     this.matchHud = new MatchHUD((req) => {
       this.sfx.unlock();
+      if (this.touchControls.isActive()) {
+        void this.touchControls.enterLandscapeFullscreen();
+      }
       if (req.mode === 'offline') {
         this.session.startOffline(req.name, req.preferredTeam);
       } else {
@@ -256,7 +272,28 @@ export class GameApp {
     });
 
     this.applyGraphicsConfig(this.graphicsConfig);
-    new SettingsModal(this.graphicsConfig, (next) => this.applyGraphicsConfig(next));
+    this.settingsModal = new SettingsModal(
+      this.graphicsConfig,
+      (next) => this.applyGraphicsConfig(next),
+      this.touchControls.getConfig(),
+      (nextTouch) => this.touchControls.setConfig(nextTouch),
+      (open) => this.touchControls.setModalOpen(open)
+    );
+    document.getElementById('btn-home-settings')?.addEventListener('click', () => {
+      this.settingsModal.toggle();
+    });
+    document.getElementById('btn-exit-match')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.session.stop();
+      this.clearRemoteSoldiers();
+      this.touchControls.setPlaying(false);
+      this.matchHud.clearRespawn();
+      this.matchHud.setLobbyVisible(true);
+      this.matchHud.setStatus('Returned to Home');
+      if (document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+    });
 
     window.addEventListener('resize', this.onResize);
     this.rafId = requestAnimationFrame(this.loop);
@@ -450,9 +487,8 @@ export class GameApp {
       cfg.textureQuality === 'ultra' ? 8 : cfg.textureQuality === 'high' ? 4 : cfg.textureQuality === 'medium' ? 2 : 1;
     this.terrain.setTextureAnisotropy(aniso);
 
-    const shadowsOn = cfg.shadowQuality !== 'off';
-    this.renderer.shadowMap.enabled = shadowsOn;
-    this.sunLight.castShadow = shadowsOn;
+    this.renderer.shadowMap.enabled = false;
+    this.sunLight.castShadow = false;
     const desiredShadowType = cfg.shadowQuality === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     if (this.renderer.shadowMap.type !== desiredShadowType) {
       this.renderer.shadowMap.type = desiredShadowType;
@@ -489,9 +525,9 @@ export class GameApp {
     const grassMaxDist =
       cfg.viewDistance <= 250 ? 48 : cfg.viewDistance <= 360 ? 68 : cfg.viewDistance <= 540 ? 90 : 115;
     this.mapResult.setQuality({
-      grassMaxDist,
-      castTreeCrownShadows: cfg.shadowQuality === 'high' || cfg.shadowQuality === 'medium',
-      grassReceiveShadow: shadowsOn && cfg.shadowQuality !== 'low'
+      grassMaxDist: Math.max(grassMaxDist, 115),
+      castTreeCrownShadows: false,
+      grassReceiveShadow: false
     });
     this.mapResult.grassMesh.count = Math.floor(this.mapResult.maxGrassCount * cfg.vegetationDensity);
     this.mapResult.reedMesh.count = Math.floor(this.mapResult.maxReedCount * cfg.vegetationDensity);
@@ -569,7 +605,7 @@ export class GameApp {
 
     this.cloudMaterial.uniforms.uTime.value = this.elapsedTime;
     this.terrain.update(this.elapsedTime);
-    this.mapResult.update(this.elapsedTime, this.camera.position);
+    this.mapResult.update(0, this.camera.position);
     if (this.dustParticles.visible) {
       this.dustParticles.rotation.y += dt * 0.015;
     }
@@ -643,6 +679,12 @@ export class GameApp {
       isReloading: this.weapons.isReloading
     });
     this.matchHud.tick(dt);
+    this.touchControls.updateCombatStatus({
+      activeWeapon: this.weapons.activeWeapon,
+      isCrouching: this.character.isCrouching,
+      isProne: this.character.isProne,
+      isScoped: this.weapons.isScoped
+    });
     this.updateShadowTarget();
 
     if (this.statsEl) {
@@ -705,6 +747,7 @@ export class GameApp {
     this.session.stop();
     this.matchHud.dispose();
     this.clearRemoteSoldiers();
+    this.touchControls.dispose();
     this.input.dispose();
     this.terrain.waterMesh.dispose();
     this.composerTarget?.dispose();

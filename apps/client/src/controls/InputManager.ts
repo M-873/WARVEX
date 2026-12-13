@@ -1,4 +1,5 @@
 import { WeaponId } from '@browser-tdm/shared';
+import { TouchControls } from './TouchControls';
 
 export interface InputState {
   forward: number;
@@ -34,6 +35,7 @@ export class InputManager {
   private switchWeaponQueued: WeaponId | null = null;
   private throwFragQueued = false;
   private throwSmokeQueued = false;
+  private touchControls: TouchControls | null = null;
 
   constructor(private readonly domElement: HTMLElement) {
     window.addEventListener('keydown', this.onKeyDown);
@@ -46,7 +48,12 @@ export class InputManager {
     this.domElement.addEventListener('click', this.requestPointerLock);
   }
 
+  public attachTouchControls(touch: TouchControls): void {
+    this.touchControls = touch;
+  }
+
   private requestPointerLock = (): void => {
+    if (this.touchControls?.isActive()) return;
     if (!this.isPointerLocked && document.pointerLockElement !== this.domElement) {
       this.domElement.requestPointerLock?.();
     }
@@ -108,9 +115,28 @@ export class InputManager {
   };
 
   public consumeState(): InputState {
-    const forward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
-    const right = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const kbForward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
+    const kbRight = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
+    const kbSprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+
+    const touch = this.touchControls?.consumeState();
+    if (touch) {
+      if (touch.toggleCrouch) {
+        this.crouchToggled = !this.crouchToggled;
+        if (this.crouchToggled) this.proneToggled = false;
+      }
+      if (touch.toggleProne) {
+        this.proneToggled = !this.proneToggled;
+        if (this.proneToggled) this.crouchToggled = false;
+      }
+      if (touch.jump) {
+        this.proneToggled = false;
+      }
+    }
+
+    const forward = touch && Math.abs(touch.forward) > 0.01 ? touch.forward : kbForward;
+    const right = touch && Math.abs(touch.right) > 0.01 ? touch.right : kbRight;
+    const sprint = kbSprint || Boolean(touch?.sprint);
 
     const state: InputState = {
       forward,
@@ -118,15 +144,15 @@ export class InputManager {
       sprint,
       crouch: this.crouchToggled,
       prone: this.proneToggled,
-      jump: this.jumpQueued,
-      lookDeltaX: this.lookDeltaX,
-      lookDeltaY: this.lookDeltaY,
-      fire: this.isFiring,
-      toggleScope: this.toggleScopeQueued,
-      reload: this.reloadQueued,
-      switchWeapon: this.switchWeaponQueued,
-      throwFrag: this.throwFragQueued,
-      throwSmoke: this.throwSmokeQueued
+      jump: this.jumpQueued || Boolean(touch?.jump),
+      lookDeltaX: this.lookDeltaX + (touch?.lookDeltaX ?? 0),
+      lookDeltaY: this.lookDeltaY + (touch?.lookDeltaY ?? 0),
+      fire: this.isFiring || Boolean(touch?.fire),
+      toggleScope: this.toggleScopeQueued || Boolean(touch?.toggleScope),
+      reload: this.reloadQueued || Boolean(touch?.reload),
+      switchWeapon: this.switchWeaponQueued ?? touch?.switchWeapon ?? null,
+      throwFrag: this.throwFragQueued || Boolean(touch?.throwFrag),
+      throwSmoke: this.throwSmokeQueued || Boolean(touch?.throwSmoke)
     };
 
     this.lookDeltaX = 0;

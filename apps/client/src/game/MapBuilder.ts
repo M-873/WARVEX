@@ -879,7 +879,7 @@ export class MapBuilder {
     });
     this.applyWindSway(grassMat, windUniforms, 0.14, 1.15, cameraUniform, grassDistUniform);
 
-    const grassCount = 6000;
+    const grassCount = 9000;
     const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
     grassMesh.receiveShadow = true;
 

@@ -1,4 +1,11 @@
 import {
+  DEFAULT_TOUCH_CONFIG,
+  saveTouchConfig,
+  TouchConfig,
+  TouchEnableMode,
+  TouchLayoutMode
+} from '../controls/TouchSettings';
+import {
   detectRecommendedPreset,
   GRAPHICS_PRESETS,
   GraphicsConfig,
@@ -13,7 +20,10 @@ export class SettingsModal {
 
   constructor(
     private config: GraphicsConfig,
-    private readonly onChange: (next: GraphicsConfig) => void
+    private readonly onChange: (next: GraphicsConfig) => void,
+    private touchConfig: TouchConfig = { ...DEFAULT_TOUCH_CONFIG },
+    private readonly onTouchChange?: (next: TouchConfig) => void,
+    private readonly onOpenChange?: (open: boolean) => void
   ) {
     this.modalEl = document.getElementById('settings-modal');
     this.toggleBtn = document.getElementById('btn-settings');
@@ -33,6 +43,11 @@ export class SettingsModal {
     this.render();
   }
 
+  public setTouchConfig(next: TouchConfig): void {
+    this.touchConfig = { ...next };
+    this.render();
+  }
+
   public toggle(): void {
     this.isOpen = !this.isOpen;
     if (this.modalEl) {
@@ -41,6 +56,7 @@ export class SettingsModal {
     if (this.isOpen && document.pointerLockElement) {
       document.exitPointerLock?.();
     }
+    this.onOpenChange?.(this.isOpen);
   }
 
   private applyPreset(preset: GraphicsPreset): void {
@@ -57,6 +73,13 @@ export class SettingsModal {
     this.render();
   }
 
+  private updateTouchField<K extends keyof TouchConfig>(key: K, value: TouchConfig[K]): void {
+    this.touchConfig = { ...this.touchConfig, [key]: value };
+    saveTouchConfig(this.touchConfig);
+    this.onTouchChange?.(this.touchConfig);
+    this.render();
+  }
+
   private render(): void {
     if (!this.modalEl) return;
 
@@ -64,7 +87,7 @@ export class SettingsModal {
     this.modalEl.innerHTML = `
       <div class="settings-card" id="settings-card">
         <div class="settings-header">
-          <span>GRAPHICS SETTINGS (${this.config.preset})</span>
+          <span>SETTINGS — GRAPHICS (${this.config.preset})</span>
           <button id="btn-close-settings" class="btn-small">✕</button>
         </div>
 
@@ -123,10 +146,46 @@ export class SettingsModal {
             </select>
           </label>
 
-          <label>Water Reflection & Bloom
+          <label>Water Reflection &amp; Bloom
             <select id="sel-effects">
               <option value="low" ${this.config.effectsQuality === 'low' ? 'selected' : ''}>Low (Fast)</option>
               <option value="high" ${this.config.effectsQuality === 'high' ? 'selected' : ''}>High (Realistic)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="settings-divider">MOBILE TOUCH CONTROLS</div>
+
+        <div class="settings-grid">
+          <label>Touch HUD
+            <select id="sel-touch-enable">
+              <option value="auto" ${this.touchConfig.enableMode === 'auto' ? 'selected' : ''}>Auto (Mobile)</option>
+              <option value="on" ${this.touchConfig.enableMode === 'on' ? 'selected' : ''}>Always On</option>
+              <option value="off" ${this.touchConfig.enableMode === 'off' ? 'selected' : ''}>Off (PC Only)</option>
+            </select>
+          </label>
+
+          <label>Control Layout
+            <select id="sel-touch-layout">
+              <option value="2finger" ${this.touchConfig.layout === '2finger' ? 'selected' : ''}>2-Finger (Thumbs)</option>
+              <option value="4finger" ${this.touchConfig.layout === '4finger' ? 'selected' : ''}>4-Finger (Claw)</option>
+            </select>
+          </label>
+
+          <label>Touch Sensitivity
+            <select id="sel-touch-sens">
+              <option value="0.7" ${this.touchConfig.sensitivity === 0.7 ? 'selected' : ''}>Low (0.7x)</option>
+              <option value="1.15" ${this.touchConfig.sensitivity === 1.15 ? 'selected' : ''}>Medium (1.15x)</option>
+              <option value="1.6" ${this.touchConfig.sensitivity === 1.6 ? 'selected' : ''}>High (1.6x)</option>
+              <option value="2.2" ${this.touchConfig.sensitivity === 2.2 ? 'selected' : ''}>Ultra (2.2x)</option>
+            </select>
+          </label>
+
+          <label>Button Size
+            <select id="sel-touch-scale">
+              <option value="0.85" ${this.touchConfig.buttonScale === 0.85 ? 'selected' : ''}>Compact (85%)</option>
+              <option value="1" ${this.touchConfig.buttonScale === 1 ? 'selected' : ''}>Default (100%)</option>
+              <option value="1.2" ${this.touchConfig.buttonScale === 1.2 ? 'selected' : ''}>Large (120%)</option>
             </select>
           </label>
         </div>
@@ -163,6 +222,19 @@ export class SettingsModal {
     });
     this.modalEl.querySelector<HTMLSelectElement>('#sel-effects')?.addEventListener('change', (e) => {
       this.updateField('effectsQuality', (e.target as HTMLSelectElement).value as GraphicsConfig['effectsQuality']);
+    });
+
+    this.modalEl.querySelector<HTMLSelectElement>('#sel-touch-enable')?.addEventListener('change', (e) => {
+      this.updateTouchField('enableMode', (e.target as HTMLSelectElement).value as TouchEnableMode);
+    });
+    this.modalEl.querySelector<HTMLSelectElement>('#sel-touch-layout')?.addEventListener('change', (e) => {
+      this.updateTouchField('layout', (e.target as HTMLSelectElement).value as TouchLayoutMode);
+    });
+    this.modalEl.querySelector<HTMLSelectElement>('#sel-touch-sens')?.addEventListener('change', (e) => {
+      this.updateTouchField('sensitivity', Number((e.target as HTMLSelectElement).value));
+    });
+    this.modalEl.querySelector<HTMLSelectElement>('#sel-touch-scale')?.addEventListener('change', (e) => {
+      this.updateTouchField('buttonScale', Number((e.target as HTMLSelectElement).value));
     });
   }
 }

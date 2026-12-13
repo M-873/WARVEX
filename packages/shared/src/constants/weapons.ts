@@ -27,8 +27,8 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     range: 180,
     defaultScope: 'red_dot',
     boltAction: false,
-    recoilPitch: 0.012,
-    spreadRad: 0.014
+    recoilPitch: 0.0035,
+    spreadRad: 0.009
   },
   awm: {
     id: 'awm',
@@ -40,8 +40,8 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     range: 420,
     defaultScope: '6x',
     boltAction: true,
-    recoilPitch: 0.055,
-    spreadRad: 0.0015
+    recoilPitch: 0.016,
+    spreadRad: 0.0008
   }
 };
 

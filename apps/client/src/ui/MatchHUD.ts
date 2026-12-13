@@ -68,6 +68,14 @@ export class MatchHUD {
     modeSelect?.addEventListener('change', syncFields);
     syncFields();
 
+    document.querySelectorAll<HTMLButtonElement>('.room-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (roomInput && chip.dataset.room) {
+          roomInput.value = chip.dataset.room;
+        }
+      });
+    });
+
     deployBtn?.addEventListener('click', () => {
       const mode = (modeSelect?.value as MatchMode) || 'offline';
       const name = (nameInput?.value || 'Soldier').trim() || 'Soldier';
@@ -280,6 +288,16 @@ export class MatchHUD {
       if (this.scoreboardEl) this.scoreboardEl.style.display = 'none';
     }
   };
+
+  public toggleScoreboard(): void {
+    this.tabHeld = !this.tabHeld;
+    if (this.scoreboardEl) {
+      this.scoreboardEl.style.display = this.tabHeld ? 'flex' : 'none';
+      if (this.tabHeld && this.latestSnapshot) {
+        this.renderScoreboard(this.latestSnapshot.players);
+      }
+    }
+  }
 
   public dispose(): void {
     window.removeEventListener('keydown', this.onKeyDown);
